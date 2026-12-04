@@ -34,11 +34,25 @@ window.AETHER = window.AETHER || {};
     var rnd = mulberry32(seed);
     var SIZE = 6000;
     var origin = { x: SIZE / 2, y: SIZE / 2 };
-    var world = { size: SIZE, origin: origin, planets: [], anomalies: [], asteroids: [], radiation: [], stars: [] };
+    var world = { size: SIZE, origin: origin, planets: [], anomalies: [], asteroids: [], radiation: [], stars: [], nebulae: [] };
 
     // Sparse background stars (sector coordinates).
     for (var s = 0; s < 420; s++) {
       world.stars.push({ x: rnd() * SIZE, y: rnd() * SIZE, r: 0.6 + rnd() * 1.6, tw: rnd() * 6.28 });
+    }
+
+    // Nebula / cosmic-dust clouds: large, thin, slow-drifting, tinted by zone.
+    var NEB_RGB = { 'CORE': '45,225,194', 'MID-RIM': '224,120,64', 'DEEP VOID': '126,110,224' };
+    for (var n = 0; n < 7; n++) {
+      var nang = rnd() * Math.PI * 2;
+      var ndist = 400 + rnd() * 2600;
+      var nz = zoneForDist(ndist);
+      world.nebulae.push({
+        x: origin.x + Math.cos(nang) * ndist,
+        y: origin.y + Math.sin(nang) * ndist,
+        r: 320 + rnd() * 420, zone: nz, rgb: NEB_RGB[nz],
+        drift: 2 + rnd() * 5, phase: rnd() * 6.28, a: 0.05 + rnd() * 0.05
+      });
     }
 
     // Planets: 3 per zone, placed at increasing distance, spread by angle.

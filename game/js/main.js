@@ -401,7 +401,8 @@ window.AETHER = window.AETHER || {};
     state: function () {
       return {
         mode: G.mode, fuel: G.res.fuel, time: G.res.time, data: G.res.data, hull: G.res.hull,
-        zone: G.zone, ship: { x: G.ship.x, y: G.ship.y, vx: G.ship.vx, vy: G.ship.vy, speed: G.ship.speed },
+        zone: G.zone, ship: { x: G.ship.x, y: G.ship.y, vx: G.ship.vx, vy: G.ship.vy, speed: G.ship.speed, angle: G.ship.angle, thrusting: G.ship.thrusting },
+        nebulae: (G.world.nebulae || []).length, stars: G.world.stars.length,
         waves: G.waves.length, discoveries: G.discoveries.length,
         buffs: Object.keys(G.buffs).filter(function (k) { return G.buffs[k]; }),
         logOpen: G.logOpen, rover: G.rover ? { x: G.rover.x, planet: G.rover.planet.name } : null,

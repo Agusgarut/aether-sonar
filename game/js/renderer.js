@@ -20,16 +20,31 @@ window.AETHER = window.AETHER || {};
   /* ---------------- menu backdrop: slow starfield + one clean vector planet ---------------- */
   function drawMenuBackdrop(G, ctx) {
     var t = G.timeMs / 1000;
+    // Two faint drifting nebula clouds behind the menu.
+    var menuNeb = [
+      { x: 330, y: 180, r: 420, rgb: '45,225,194', a: 0.05, drift: 3 },
+      { x: 1080, y: 640, r: 480, rgb: '224,120,64', a: 0.045, drift: 2 }
+    ];
+    for (var n = 0; n < menuNeb.length; n++) {
+      var nb = menuNeb[n];
+      var nx = ((nb.x + t * nb.drift) % (W + 500)) - 250;
+      var ng = ctx.createRadialGradient(nx, nb.y, 0, nx, nb.y, nb.r);
+      ng.addColorStop(0, 'rgba(' + nb.rgb + ',' + nb.a + ')');
+      ng.addColorStop(1, 'rgba(' + nb.rgb + ',0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.arc(nx, nb.y, nb.r, 0, TAU); ctx.fill();
+    }
+    var MENU_STARS = ['#eaf6ff', '#9fd8ff', '#e8d9a0', '#2de1c2'];
     for (var i = 0; i < 220; i++) {
       var sx = (i * 173.3 + t * (4 + (i % 5))) % W;
       var sy = (i * 97.7) % H;
       ctx.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(t * 0.7 + i));
-      ctx.fillStyle = i % 9 === 0 ? '#2de1c2' : '#d2e8e4';
+      ctx.fillStyle = MENU_STARS[i % MENU_STARS.length];
       ctx.fillRect(sx, sy, i % 7 === 0 ? 2.4 : 1.4, i % 7 === 0 ? 2.4 : 1.4);
     }
     ctx.globalAlpha = 1;
     // One clean vector planet, lower right, with a single thin orbit ring.
-    drawPlanetBody(ctx, 1010, 560, 210, '#2dd4bf', 0.9, t);
+    drawPlanetBody(ctx, 1010, 560, 210, '#2dd4bf', 0.9, t, 7);
     ctx.save();
     ctx.strokeStyle = 'rgba(45,225,194,0.28)';
     ctx.lineWidth = 1.2;
@@ -59,32 +74,43 @@ window.AETHER = window.AETHER || {};
       ctx.fillStyle = '#e07840'; ctx.font = '11px monospace'; ctx.textAlign = 'center';
       ctx.fillText('⚠ RADIATION', rx, ry - rad.r - 8);
     }
-    // Parallax stars.
+    // Nebula / cosmic-dust clouds — slowest parallax layer, thin and faint.
+    drawNebulae(G, ctx, cam, t);
+    // Parallax stars: three layers at different depths, varied size/colour.
+    var LAYER = [
+      { par: 0.78, size: 0.75, dim: 0.55, tw: 0.5 },
+      { par: 0.88, size: 1.0, dim: 0.8, tw: 0.8 },
+      { par: 0.96, size: 1.6, dim: 1.0, tw: 1.3 }
+    ];
+    var STAR_COLORS = ['#eaf6ff', '#9fd8ff', '#e8d9a0', '#2de1c2', '#e07840'];
     for (var s = 0; s < G.world.stars.length; s++) {
       var st = G.world.stars[s];
-      var sx = st.x - cam.x * 0.92, sy = st.y - cam.y * 0.92;
+      var lay = LAYER[s % 3];
+      var sx = st.x - cam.x * lay.par, sy = st.y - cam.y * lay.par;
       sx = ((sx % 2600) + 2600) % 2600 - 660; sy = ((sy % 1800) + 1800) % 1800 - 500;
-      if (sx < -4 || sx > W + 4 || sy < -4 || sy > H + 4) continue;
-      ctx.globalAlpha = 0.35 + 0.5 * Math.abs(Math.sin(t * 0.8 + st.tw));
-      ctx.fillStyle = '#d8efe9';
-      ctx.fillRect(sx, sy, st.r, st.r);
+      if (sx < -6 || sx > W + 6 || sy < -6 || sy > H + 6) continue;
+      var twk = 0.3 + 0.7 * Math.abs(Math.sin(t * lay.tw + st.tw));
+      ctx.globalAlpha = lay.dim * twk;
+      ctx.fillStyle = STAR_COLORS[Math.floor(st.tw * 7) % STAR_COLORS.length];
+      var sr = st.r * lay.size;
+      ctx.fillRect(sx, sy, sr, sr);
+      // Brightest near stars get a tiny cross sparkle.
+      if (lay.size > 1.4 && twk > 0.85 && sr > 2) {
+        ctx.globalAlpha = lay.dim * (twk - 0.7);
+        ctx.fillRect(sx + sr / 2 - 0.5, sy - 2.5, 1, sr + 5);
+        ctx.fillRect(sx - 2.5, sy + sr / 2 - 0.5, sr + 5, 1);
+      }
     }
     ctx.globalAlpha = 1;
-    // Asteroids.
+    // Asteroids: solid textured rocks (baked once, drawn rotated) — positions,
+    // sizes, collisions unchanged; only the rendering is solid and textured.
     for (var a = 0; a < G.world.asteroids.length; a++) {
       var as = G.world.asteroids[a];
       var ax = as.x - cam.x, ay = as.y - cam.y;
       if (ax < -40 || ax > W + 40 || ay < -40 || ay > H + 40) continue;
+      var rtex = rockTexture(as);
       ctx.save(); ctx.translate(ax, ay); ctx.rotate(as.rot + t * as.vr);
-      ctx.strokeStyle = '#7a6a58'; ctx.fillStyle = '#120e08'; ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (var v = 0; v < as.verts; v++) {
-        var va = (v / as.verts) * TAU;
-        var vr = as.r * (0.72 + 0.28 * Math.abs(Math.sin(as.seed + v * 2.7)));
-        if (v === 0) ctx.moveTo(Math.cos(va) * vr, Math.sin(va) * vr);
-        else ctx.lineTo(Math.cos(va) * vr, Math.sin(va) * vr);
-      }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.drawImage(rtex.canvas, -rtex.size / 2, -rtex.size / 2);
       ctx.restore();
     }
     // Planets.
@@ -145,6 +171,176 @@ window.AETHER = window.AETHER || {};
     drawLandingPrompt(G, ctx);
   }
 
+  // Mix a hex colour toward white (f > 0) or black (f < 0). f in [-1, 1].
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var t = f < 0 ? 0 : 255, p = Math.abs(f);
+    r = Math.round(r + (t - r) * p); g = Math.round(g + (t - g) * p); b = Math.round(b + (t - b) * p);
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  // ---- Offscreen texture caches (SwiftShader software rendering stalls on
+  // per-frame gradients/shadowBlur; bake static textures once, drawImage after).
+  var planetTexCache = {};
+  function planetTexture(r, tint, seed, type) {
+    var key = seed + ':' + r + ':' + tint;
+    if (planetTexCache[key]) return planetTexCache[key];
+    var S = Math.ceil(r * 2 + 4);
+    var c = document.createElement('canvas'); c.width = S; c.height = S;
+    var x = c.getContext('2d');
+    var cx = S / 2, cy = S / 2;
+    var rnd = window.AETHER.worldGen.mulberry32(seed * 7919 + 13);
+    var light = shade(tint, 0.55);
+    x.save();
+    x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.clip();
+    var base = x.createLinearGradient(cx - r * 0.75, cy - r * 0.75, cx + r * 0.75, cy + r * 0.75);
+    base.addColorStop(0, light); base.addColorStop(0.45, tint); base.addColorStop(1, '#070b16');
+    x.fillStyle = base;
+    x.fillRect(0, 0, S, S);
+    if (type === 0) {
+      for (var p = 0; p < 4; p++) {
+        var px = cx + (rnd() - 0.5) * r * 1.3, py = cy + (rnd() - 0.5) * r * 1.3;
+        x.fillStyle = 'rgba(0,0,0,0.20)';
+        x.beginPath(); x.arc(px, py, r * (0.22 + rnd() * 0.22), 0, TAU); x.fill();
+      }
+      for (var cc = 0; cc < 16; cc++) {
+        var ccx = cx + (rnd() - 0.5) * r * 1.7, ccy = cy + (rnd() - 0.5) * r * 1.7;
+        var ccr = r * (0.03 + rnd() * 0.085);
+        if (Math.hypot(ccx - cx, ccy - cy) > r * 0.92) continue;
+        x.fillStyle = 'rgba(0,0,0,0.38)';
+        x.beginPath(); x.arc(ccx, ccy, ccr, 0, TAU); x.fill();
+        x.strokeStyle = 'rgba(255,240,220,0.35)'; x.lineWidth = 1;
+        x.beginPath(); x.arc(ccx - ccr * 0.18, ccy - ccr * 0.18, ccr * 0.85, Math.PI * 0.9, Math.PI * 1.7); x.stroke();
+      }
+    } else if (type === 1) {
+      var ice = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+      ice.addColorStop(0, 'rgba(220,240,248,0.5)'); ice.addColorStop(0.5, 'rgba(160,200,225,0.22)'); ice.addColorStop(1, 'rgba(10,20,40,0.35)');
+      x.fillStyle = ice;
+      x.fillRect(0, 0, S, S);
+      x.strokeStyle = 'rgba(8,24,48,0.5)'; x.lineWidth = 1.1;
+      for (var k = 0; k < 8; k++) {
+        var kx = cx + (rnd() - 0.5) * r * 1.6, ky = cy + (rnd() - 0.5) * r * 1.6;
+        x.beginPath(); x.moveTo(kx, ky);
+        var ka = rnd() * TAU;
+        for (var s2 = 0; s2 < 3; s2++) {
+          ka += (rnd() - 0.5) * 1.4;
+          kx += Math.cos(ka) * r * 0.22; ky += Math.sin(ka) * r * 0.22;
+          x.lineTo(kx, ky);
+        }
+        x.stroke();
+      }
+      for (var f = 0; f < 5; f++) {
+        x.fillStyle = 'rgba(20,50,90,0.30)';
+        x.beginPath(); x.arc(cx + (rnd() - 0.5) * r * 1.4, cy + (rnd() - 0.5) * r * 1.4, r * (0.1 + rnd() * 0.16), 0, TAU); x.fill();
+      }
+    } else {
+      for (var b = 0; b < 6; b++) {
+        var by = cy - r + (b + 0.5) * (r * 2 / 6);
+        x.fillStyle = b % 2 === 0 ? 'rgba(255,235,205,0.28)' : 'rgba(10,10,26,0.30)';
+        x.beginPath(); x.ellipse(cx, by, r * 1.02, r * (0.13 + rnd() * 0.12), 0, 0, TAU); x.fill();
+      }
+    }
+    x.restore();
+    var tex = { canvas: c, size: S, type: type };
+    planetTexCache[key] = tex;
+    return tex;
+  }
+
+  // Baked rock texture, cached on the asteroid itself (lazy, only on-screen).
+  var ROCK_BASE = ['#7a6a58', '#6b5a4a', '#5d6a72', '#7d6b52', '#6a5f52'];
+  function rockTexture(as) {
+    if (as._tex) return as._tex;
+    var S = Math.ceil(as.r * 2 + 4);
+    var c = document.createElement('canvas'); c.width = S; c.height = S;
+    var x = c.getContext('2d');
+    var cx = S / 2, cy = S / 2;
+    var rockRnd = window.AETHER.worldGen.mulberry32((as.seed * 1000 | 0) + 5);
+    var rockBase = ROCK_BASE[Math.floor(rockRnd() * ROCK_BASE.length)];
+    var verts = [];
+    for (var v = 0; v < as.verts; v++) {
+      var va = (v / as.verts) * TAU;
+      var vr = as.r * (0.72 + 0.28 * Math.abs(Math.sin(as.seed + v * 2.7)));
+      verts.push([Math.cos(va) * vr, Math.sin(va) * vr]);
+    }
+    var rockPath = function () {
+      x.beginPath();
+      for (var q = 0; q < verts.length; q++) {
+        if (q === 0) x.moveTo(cx + verts[q][0], cy + verts[q][1]);
+        else x.lineTo(cx + verts[q][0], cy + verts[q][1]);
+      }
+      x.closePath();
+    };
+    var rg = x.createRadialGradient(cx - as.r * 0.35, cy - as.r * 0.35, as.r * 0.1, cx, cy, as.r * 1.25);
+    rg.addColorStop(0, shade(rockBase, 0.45));
+    rg.addColorStop(0.55, rockBase);
+    rg.addColorStop(1, shade(rockBase, -0.75));
+    rockPath(); x.fillStyle = rg; x.fill();
+    x.save(); rockPath(); x.clip();
+    var tg = x.createLinearGradient(cx - as.r, cy - as.r, cx + as.r, cy + as.r);
+    tg.addColorStop(0, 'rgba(0,0,0,0)');
+    tg.addColorStop(0.6, 'rgba(0,0,0,0.18)');
+    tg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    x.fillStyle = tg; x.fillRect(0, 0, S, S);
+    var nCrat = as.r > 14 ? 4 : as.r > 9 ? 3 : 2;
+    for (var c2 = 0; c2 < nCrat; c2++) {
+      var ccx = cx + (rockRnd() - 0.5) * as.r * 1.1, ccy = cy + (rockRnd() - 0.5) * as.r * 1.1;
+      var ccr = as.r * (0.13 + rockRnd() * 0.12);
+      if (Math.hypot(ccx - cx, ccy - cy) > as.r * 0.62) continue;
+      x.fillStyle = 'rgba(0,0,0,0.42)';
+      x.beginPath(); x.arc(ccx, ccy, ccr, 0, TAU); x.fill();
+      x.strokeStyle = 'rgba(255,235,210,0.30)'; x.lineWidth = 0.8;
+      x.beginPath(); x.arc(ccx - ccr * 0.15, ccy - ccr * 0.15, ccr * 0.85, Math.PI * 0.9, Math.PI * 1.7); x.stroke();
+    }
+    x.restore();
+    rockPath(); x.strokeStyle = '#241c14'; x.lineWidth = 1.2; x.stroke();
+    x.strokeStyle = 'rgba(255,240,220,0.4)'; x.lineWidth = 1.2;
+    x.beginPath();
+    for (var h = 0; h <= 8; h++) {
+      var ha = Math.PI * (0.95 + (h / 8) * 0.7);
+      var hr = as.r * (0.72 + 0.28 * Math.abs(Math.sin(as.seed + Math.floor(ha / TAU * as.verts) * 2.7)));
+      var hx = cx + Math.cos(ha) * hr, hy = cy + Math.sin(ha) * hr;
+      if (h === 0) x.moveTo(hx, hy); else x.lineTo(hx, hy);
+    }
+    x.stroke();
+    as._tex = { canvas: c, size: S };
+    return as._tex;
+  }
+
+  // Baked nebula blob, cached on the nebula itself; breathing via globalAlpha.
+  function nebulaTexture(nb) {
+    if (nb._tex) return nb._tex;
+    var S = Math.ceil(nb.r * 2);
+    var c = document.createElement('canvas'); c.width = S; c.height = S;
+    var x = c.getContext('2d');
+    var g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, nb.r);
+    g.addColorStop(0, 'rgba(' + nb.rgb + ',' + nb.a + ')');
+    g.addColorStop(0.55, 'rgba(' + nb.rgb + ',' + (nb.a * 0.45) + ')');
+    g.addColorStop(1, 'rgba(' + nb.rgb + ',0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(S / 2, S / 2, nb.r, 0, TAU); x.fill();
+    nb._tex = { canvas: c, size: S };
+    return nb._tex;
+  }
+
+  // Slow-drifting nebula clouds on the deepest parallax layer (0.55).
+  function drawNebulae(G, ctx, cam, t) {
+    var nebs = G.world.nebulae || [];
+    ctx.save();
+    for (var i = 0; i < nebs.length; i++) {
+      var nb = nebs[i];
+      var nx = nb.x - cam.x * 0.55 + t * nb.drift;
+      var ny = nb.y - cam.y * 0.55 + Math.sin(t * 0.11 + nb.phase) * 24;
+      nx = ((nx % 3600) + 3600) % 3600 - 1160;
+      ny = ((ny % 2400) + 2400) % 2400 - 800;
+      if (nx < -nb.r || nx > W + nb.r || ny < -nb.r || ny > H + nb.r) continue;
+      var tex = nebulaTexture(nb);
+      ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 0.23 + nb.phase);
+      ctx.drawImage(tex.canvas, nx - tex.size / 2, ny - tex.size / 2);
+    }
+    ctx.restore();
+  }
+
   function drawGrid(ctx, camX, camY, t, alpha) {
     // One faint, wide vector grid — breathing room, no coordinate clutter.
     ctx.save();
@@ -184,22 +380,59 @@ window.AETHER = window.AETHER || {};
     ctx.restore();
   }
 
-  function drawPlanetBody(ctx, x, y, r, tint, ring, t) {
-    // Clean vector planet: soft atmosphere halo, flat dark disc, crisp neon rim.
-    var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.25);
-    g.addColorStop(0, tint + '55'); g.addColorStop(0.55, tint + '22'); g.addColorStop(1, tint + '00');
+  // Realistic textured planet: baked seeded surface (crater desert / ice ocean /
+  // gas giant) + per-frame terminator shadow, atmospheric halo + rim light.
+  // `seed` picks the texture type and fixes every feature deterministically.
+  function drawPlanetBody(ctx, x, y, r, tint, ring, t, seed) {
+    seed = (seed === undefined ? 1 : seed) | 0;
+    var type = ((seed % 3) + 3) % 3; // 0 desert craters, 1 ice ocean, 2 gas giant
+    var light = shade(tint, 0.55);
+    // Atmospheric halo.
+    var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.3);
+    g.addColorStop(0, tint + '44'); g.addColorStop(0.55, tint + '1c'); g.addColorStop(1, tint + '00');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#0c1424';
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-    // One faint inner ring for a hint of depth — nothing more.
+    ctx.beginPath(); ctx.arc(x, y, r * 1.3, 0, TAU); ctx.fill();
+
+    // Baked surface texture.
+    var tex = planetTexture(r, tint, seed, type);
+    ctx.drawImage(tex.canvas, x - tex.size / 2, y - tex.size / 2);
+
+    // Gas giant only: slow band shimmer + a drifting storm spot (cheap, alive).
     ctx.save();
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
-    ctx.strokeStyle = tint + '33'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, TAU); ctx.stroke();
+    if (type === 2) {
+      for (var b = 0; b < 2; b++) {
+        var by = y - r * 0.3 + b * r * 0.55 + Math.sin(t * 0.07 + seed + b * 1.7) * 4;
+        ctx.fillStyle = b === 0 ? 'rgba(255,235,205,0.16)' : 'rgba(10,10,26,0.18)';
+        ctx.beginPath(); ctx.ellipse(x, by, r * 1.02, r * 0.1, 0, 0, TAU); ctx.fill();
+      }
+      var stormX = x + Math.sin(t * 0.05 + seed * 2.1) * r * 0.35;
+      var stormY = y + r * 0.28;
+      ctx.fillStyle = 'rgba(224,120,64,0.5)';
+      ctx.beginPath(); ctx.ellipse(stormX, stormY, r * 0.2, r * 0.11, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,190,0.55)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(stormX, stormY, r * 0.2, r * 0.11, 0, 0, TAU); ctx.stroke();
+    }
+    // Terminator: the dark side swallows the texture.
+    var term = ctx.createLinearGradient(x - r * 0.8, y - r * 0.8, x + r * 0.85, y + r * 0.85);
+    term.addColorStop(0, 'rgba(2,4,10,0)');
+    term.addColorStop(0.55, 'rgba(2,4,10,0.12)');
+    term.addColorStop(0.85, 'rgba(2,4,10,0.72)');
+    term.addColorStop(1, 'rgba(2,4,10,0.92)');
+    ctx.fillStyle = term;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
     ctx.restore();
-    // Rim.
-    ctx.strokeStyle = tint; ctx.lineWidth = 2;
+
+    // Rim light on the lit side (two-pass stroke, no shadowBlur) + crisp rim.
+    ctx.save();
+    ctx.strokeStyle = tint; ctx.lineWidth = 6;
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath(); ctx.arc(x, y, r - 1.5, Math.PI * 0.75, Math.PI * 1.75); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = light; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(x, y, r - 1.5, Math.PI * 0.75, Math.PI * 1.75); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = tint; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
     if (ring) {
       ctx.save();
@@ -218,7 +451,7 @@ window.AETHER = window.AETHER || {};
     // Gravity well hint.
     ctx.strokeStyle = 'rgba(224,120,64,0.13)'; ctx.setLineDash([4, 10]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(x, y, pl.r * 2.4, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    drawPlanetBody(ctx, x, y, pl.r, pl.tint, pl.ring, t);
+    drawPlanetBody(ctx, x, y, pl.r, pl.tint, pl.ring, t, pl.seed);
     // Name label + zone + ping flash.
     ctx.textAlign = 'center';
     var ping = pl.pingT && (G.timeMs - pl.pingT) < 1600;
@@ -255,31 +488,49 @@ window.AETHER = window.AETHER || {};
       ctx.fillText(Math.round(sp) + ' m/s', x + s.vx * 0.55 + 6, y + s.vy * 0.55);
     }
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(s.angle);
+    ctx.translate(x, y); ctx.rotate(s.angle); // tip follows the steering heading
     ctx.scale(1.45, 1.45);
-    // Thruster flame.
+    // Soft glow halo behind the cursor (radial gradient, no shadowBlur).
+    var hg = ctx.createRadialGradient(0, 0, 0, 0, 0, 48);
+    hg.addColorStop(0, 'rgba(45,225,194,0.20)');
+    hg.addColorStop(1, 'rgba(45,225,194,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(0, 0, 48, 0, TAU); ctx.fill();
+    // Ion thruster flame bursting from the cursor's back notch (W / Up held).
     if (s.thrusting) {
-      var fl = 16 + Math.random() * 12;
-      ctx.fillStyle = 'rgba(224,120,64,0.9)';
-      ctx.beginPath(); ctx.moveTo(-13, -5); ctx.lineTo(-13 - fl, 0); ctx.lineTo(-13, 5); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(45,225,194,0.8)';
-      ctx.beginPath(); ctx.moveTo(-13, -2.5); ctx.lineTo(-13 - fl * 0.55, 0); ctx.lineTo(-13, 2.5); ctx.closePath(); ctx.fill();
+      var fl = 18 + Math.random() * 14;
+      ctx.fillStyle = 'rgba(45,225,194,0.85)';
+      ctx.beginPath(); ctx.moveTo(-2, -4.5); ctx.lineTo(-2 - fl, 0); ctx.lineTo(-2, 4.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(224,240,255,0.95)';
+      ctx.beginPath(); ctx.moveTo(-2, -2.2); ctx.lineTo(-2 - fl * 0.55, 0); ctx.lineTo(-2, 2.2); ctx.closePath(); ctx.fill();
     }
-    // Survey dart with sonar dish — the recognisable silhouette.
-    ctx.fillStyle = '#0e2233';
-    ctx.strokeStyle = '#2de1c2'; ctx.lineWidth = 2;
+    // Mouse-cursor pointer: sharp symmetric arrowhead with an angled V-notch
+    // tail — the recognisable silhouette. Bright neon outline, dark fill, glow.
+    var cursorPath = function () {
+      ctx.beginPath();
+      ctx.moveTo(22, 0);      // tip
+      ctx.lineTo(-10, -13);   // upper back corner
+      ctx.lineTo(-2, 0);      // V-notch point (thruster sits here)
+      ctx.lineTo(-10, 13);    // lower back corner
+      ctx.closePath();
+    };
+    ctx.save();
+    var cg = ctx.createLinearGradient(22, 0, -10, 0);
+    cg.addColorStop(0, 'rgba(20,48,66,0.92)');
+    cg.addColorStop(1, 'rgba(8,16,28,0.92)');
+    cursorPath(); ctx.fillStyle = cg; ctx.fill();
+    ctx.strokeStyle = 'rgba(45,225,194,0.35)'; ctx.lineWidth = 5;
+    cursorPath(); ctx.stroke();
+    ctx.strokeStyle = '#8ff5dd'; ctx.lineWidth = 2;
+    cursorPath(); ctx.stroke();
+    ctx.restore();
+    // Inner hairline echo of the cursor + bright tip accent.
+    ctx.strokeStyle = 'rgba(45,225,194,0.5)'; ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(20, 0); ctx.lineTo(-8, -11); ctx.lineTo(-14, -5); ctx.lineTo(-14, 5); ctx.lineTo(-8, 11);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // Sonar dish on top.
-    ctx.strokeStyle = '#2de1c2'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(2, -11, 6, Math.PI, 0); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(2, -11); ctx.lineTo(2, -17); ctx.stroke();
-    ctx.fillStyle = '#2de1c2';
-    ctx.beginPath(); ctx.arc(2, -18, 2, 0, TAU); ctx.fill();
-    // Cockpit.
-    ctx.fillStyle = '#8ff5dd';
-    ctx.beginPath(); ctx.arc(8, 0, 3, 0, TAU); ctx.fill();
+    ctx.moveTo(15, 0); ctx.lineTo(-6, -8.5); ctx.lineTo(-1.5, 0); ctx.lineTo(-6, 8.5);
+    ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = '#eafff7';
+    ctx.beginPath(); ctx.arc(13, 0, 1.8, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -362,7 +613,7 @@ window.AETHER = window.AETHER || {};
     }
     ctx.globalAlpha = 1;
     // Distant planet in the sky (the one we came from is below; show a neighbour).
-    drawPlanetBody(ctx, 1050, 120, 52, '#3fae8a', false, t);
+    drawPlanetBody(ctx, 1050, 120, 52, '#3fae8a', false, t, 21);
     // Terrain: filled profile + contour lines.
     var groundY = function (x) { return surf.heightAt(x + camX); };
     ctx.beginPath();
