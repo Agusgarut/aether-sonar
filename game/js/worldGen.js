@@ -12,7 +12,7 @@ window.AETHER = window.AETHER || {};
   }
 
   var PLANET_NAMES = ['VELA', 'KESTREL', 'ORPHEUS', 'TALOS', 'MERIDIAN', 'HALCYON', 'NEREID', 'SOLSTICE', 'PERIHELION', 'AZUREL', 'KORVAN', 'LYRA-9'];
-  var PLANET_TINTS = ['#2e86ab', '#c96f2e', '#7a5fd0', '#3fae8a', '#b04a6e', '#8a9a3b', '#4a7fb0', '#a05a2c', '#5f8f6a'];
+  var PLANET_TINTS = ['#2dd4bf', '#d97b3f', '#3fae8a', '#c96f2e', '#14b8a6', '#e07840', '#4a7fb0', '#5f8f6a', '#a05a2c'];
   var ANOMALY_FIRST = ['WHISPERING', 'SILENT', 'PALE', 'HOLLOW', 'ANCIENT', 'SLEEPING', 'FRACTURED', 'GILDED', 'HIDDEN', 'BURNING'];
   var ANOMALY_SECOND = ['CHOIR', 'MONOLITH', 'SIGNAL', 'GARDEN', 'ENGINE', 'ARCHIVE', 'BLOOM', 'VAULT', 'MIRROR', 'HEART'];
 

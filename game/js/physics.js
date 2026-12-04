@@ -140,7 +140,7 @@ window.AETHER = window.AETHER || {};
   function spawnSparks(G, x, y, n) {
     for (var i = 0; i < n; i++) {
       var a = Math.random() * TAU, sp = 60 + Math.random() * 180;
-      G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.4, max: 0.9, size: 2 + Math.random() * 2, color: '#ffb000' });
+      G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.4, max: 0.9, size: 2 + Math.random() * 2, color: '#e07840' });
     }
   }
 

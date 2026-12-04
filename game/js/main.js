@@ -287,7 +287,7 @@ window.AETHER = window.AETHER || {};
             x: bx, y: by,
             vx: -Math.cos(G.ship.angle) * 120 + (Math.random() - 0.5) * 40,
             vy: -Math.sin(G.ship.angle) * 120 + (Math.random() - 0.5) * 40,
-            life: 0.55, max: 0.55, size: 2.5, color: '#00f0ff'
+            life: 0.55, max: 0.55, size: 2.5, color: '#2de1c2'
           });
         }
         // Camera follows ship.
