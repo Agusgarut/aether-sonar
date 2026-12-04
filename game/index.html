@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AETHER-SONAR: Deep Void Cartography</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23060913'/%3E%3Ccircle cx='8' cy='8' r='5' fill='none' stroke='%2300f0ff' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.5' fill='%2300ff88'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-left">
+      <div class="hud-title">AETHER-SONAR</div>
+      <div class="hud-sub">DEEP VOID CARTOGRAPHY</div>
+    </div>
+    <div class="hud-zone" id="zoneBadge" title="Current sector zone">ZONE&nbsp;·&nbsp;<span id="zoneName">CORE</span></div>
+    <div class="hud-stats">
+      <div class="stat" id="statFuel"><span class="stat-label">FUEL</span><span class="stat-value" id="fuelVal">100</span><span class="stat-bar"><i id="fuelBar"></i></span></div>
+      <div class="stat" id="statTime"><span class="stat-label">TIME</span><span class="stat-value" id="timeVal">8:00</span><span class="stat-bar"><i id="timeBar"></i></span></div>
+      <div class="stat"><span class="stat-label">DATA</span><span class="stat-value" id="dataVal">0</span><span class="stat-bar"><i id="dataBar"></i></span></div>
+      <div class="stat" id="statHull"><span class="stat-label">HULL</span><span class="stat-value" id="hullVal">100</span><span class="stat-bar"><i id="hullBar"></i></span></div>
+    </div>
+    <div class="hud-buffs" id="buffChips" title="Active discovery buffs"></div>
+    <div class="hud-buttons">
+      <button id="btnScan" class="hud-btn" title="Fire sonar pulse [SPACE]">SCAN&nbsp;<kbd>SPACE</kbd></button>
+      <button id="btnLand" class="hud-btn" title="Land / deploy rover when slow near a planet [E]">LAND&nbsp;<kbd>E</kbd></button>
+      <button id="btnLog" class="hud-btn" title="Open / close Discovery Log [L]">LOG&nbsp;<kbd>L</kbd></button>
+      <button id="btnMute" class="hud-btn" title="Mute / unmute [M]">SOUND&nbsp;<kbd>M</kbd></button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="game" width="1280" height="800"></canvas>
+    <div id="scanlines" aria-hidden="true"></div>
+    <div id="toastStack" aria-live="polite"></div>
+    <div id="hintBar">WASD / ARROWS thrust &amp; steer &nbsp;·&nbsp; SPACE scan &nbsp;·&nbsp; E land / extract &nbsp;·&nbsp; Q return to orbit &nbsp;·&nbsp; L log &nbsp;·&nbsp; M mute</div>
+
+    <aside id="logPanel" class="hidden" aria-label="Discovery Log">
+      <div class="log-head">
+        <span>DISCOVERY LOG</span>
+        <button id="btnCloseLog" class="mini-btn" title="Close [L]">✕</button>
+      </div>
+      <div class="log-sub"><span id="logCount">0</span> discoveries &nbsp;·&nbsp; <span id="logData">0</span> DATA</div>
+      <ol id="logList"></ol>
+      <div class="log-foot">Sonar reveals what the dark hides. Each find changes the next move.</div>
+    </aside>
+
+    <section id="startScreen" class="overlay">
+      <div class="overlay-inner">
+        <div class="eyebrow">MAKE.FUN // SURVEY MISSION 07</div>
+        <h1>AETHER<span>-</span>SONAR</h1>
+        <div class="tagline">DEEP VOID CARTOGRAPHY</div>
+        <p class="briefing">Chart the unmapped sector. Ping the dark with sonar, land the rover on strange worlds, and bring the DATA home before fuel, time, or hull run out. The further you fly, the richer the find — and the harder the void hits back.</p>
+        <div class="controls-grid">
+          <div><kbd>W A S D</kbd> / <kbd>ARROWS</kbd><span>thrust &amp; steer ship / drive rover</span></div>
+          <div><kbd>SPACE</kbd><span>fire sonar pulse — hidden objects answer with a ping</span></div>
+          <div><kbd>E</kbd><span>land rover near a slow planet · hold to extract · press again to lift off</span></div>
+          <div><kbd>Q</kbd><span>return to orbit from the surface (any time)</span></div>
+          <div><kbd>L</kbd><span>open / close Discovery Log</span></div>
+          <div><kbd>M</kbd><span>mute / unmute procedural audio</span></div>
+          <div><kbd>SHIFT</kbd><span>retro-brake (burns a little fuel)</span></div>
+        </div>
+        <button id="btnStart" class="big-btn">▶&nbsp; BEGIN SURVEY</button>
+        <div class="start-foot">3 zones · Core — Mid-Rim — Deep Void &nbsp;·&nbsp; 4 discovery buffs change how you fly &nbsp;·&nbsp; reach 600 DATA to complete the survey</div>
+      </div>
+    </section>
+
+    <section id="endScreen" class="overlay hidden">
+      <div class="overlay-inner">
+        <div class="eyebrow" id="endEyebrow">MISSION SUMMARY</div>
+        <h2 id="endTitle">SURVEY COMPLETE</h2>
+        <p class="briefing" id="endReason"></p>
+        <div class="summary-grid">
+          <div class="sum-cell"><span class="sum-label">DATA COLLECTED</span><span class="sum-value" id="endData">0</span></div>
+          <div class="sum-cell"><span class="sum-label">DISCOVERIES</span><span class="sum-value" id="endDisc">0</span></div>
+          <div class="sum-cell"><span class="sum-label">TIME USED</span><span class="sum-value" id="endTime">0:00</span></div>
+          <div class="sum-cell"><span class="sum-label">FUEL REMAINING</span><span class="sum-value" id="endFuel">0</span></div>
+          <div class="sum-cell"><span class="sum-label">HULL REMAINING</span><span class="sum-value" id="endHull">0</span></div>
+          <div class="sum-cell"><span class="sum-label">ZONE REACHED</span><span class="sum-value" id="endZone">CORE</span></div>
+        </div>
+        <div class="end-log">
+          <div class="end-log-head">DISCOVERIES LOGGED</div>
+          <ol id="endLogList"></ol>
+        </div>
+        <button id="btnAgain" class="big-btn">↻&nbsp; FLY AGAIN</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="js/audio.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/worldGen.js"></script>
+<script src="js/scanner.js"></script>
+<script src="js/discoveryLog.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
