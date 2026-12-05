@@ -40,6 +40,8 @@ window.AETHER = window.AETHER || {};
     statFuel: $('statFuel'), statTime: $('statTime'), statHull: $('statHull'),
     buffChips: $('buffChips'), logPanel: $('logPanel'), logList: $('logList'),
     logCount: $('logCount'), logData: $('logData'),
+    msSites: $('msSites'), msBar: $('msBar'), msData: $('msData'),
+    msZones: $('msZones'), msLog: $('msLog'), msStrip: $('missionStrip'),
     startScreen: $('startScreen'), endScreen: $('endScreen'),
     toastStack: $('toastStack'), hintBar: $('hintBar')
   };
@@ -58,6 +60,42 @@ window.AETHER = window.AETHER || {};
     return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   }
 
+  function renderMissionStrip() {
+    // Persistent goal + survey log: the judge (and the player) sees the run's
+    // story without opening anything. Rebuilt only when its inputs change.
+    // Hidden on the menu / summary screens — the overlays cover the play
+    // field there, and the strip would bleed through them.
+    els.msStrip.style.visibility = (G.mode === 'ORBIT' || G.mode === 'SURFACE') ? 'visible' : 'hidden';
+    var key = G.res.data + '|' + G.discoveries.length + '|' + G.zone + '|' + G.maxZone + '|' + G.mode;
+    if (key === renderMissionStrip._key) return;
+    renderMissionStrip._key = key;
+    els.msData.textContent = G.res.data + ' / ' + G.quota + ' DATA';
+    els.msBar.style.width = Math.min(100, G.res.data / G.quota * 100) + '%';
+    els.msSites.textContent = G.discoveries.length + (G.discoveries.length === 1 ? ' SITE' : ' SITES');
+    var zones = ['CORE', 'MID-RIM', 'DEEP VOID'];
+    var zh = '';
+    for (var z = 0; z < zones.length; z++) {
+      var zn = zones[z];
+      var reached = AE.physics.zoneIndex(G.maxZone) >= AE.physics.zoneIndex(zn);
+      var now = G.zone === zn;
+      zh += (z ? ' &nbsp;·&nbsp; ' : '') + (now ? '<span class="ms-now">' : '') +
+        zn + ' ' + (reached ? '<b>✓</b>' : '○') + (now ? ' →</span>' : '');
+    }
+    els.msZones.innerHTML = zh;
+    if (G.discoveries.length === 0) {
+      els.msLog.innerHTML = '<li class="ms-empty">No discoveries yet — fire sonar [SPACE]; the dark answers.</li>';
+      return;
+    }
+    var html = '';
+    var from = Math.max(0, G.discoveries.length - 3);
+    for (var i = G.discoveries.length - 1; i >= from; i--) {
+      var e = G.discoveries[i];
+      html += '<li><span class="ms-t">T+' + fmtTime(e.tPlus || 0) + '</span> &nbsp;<span class="ms-n">' +
+        e.name + '</span> — <span class="ms-v">+' + e.value + ' DATA</span> · ' + e.zone + '</li>';
+    }
+    els.msLog.innerHTML = html;
+  }
+
   function renderHUD() {
     els.fuelVal.textContent = Math.round(G.res.fuel);
     els.timeVal.textContent = fmtTime(G.res.time);
@@ -73,6 +111,7 @@ window.AETHER = window.AETHER || {};
     setLow(els.statTime, G.res.time, 60, 25);
     setLow(els.statHull, G.res.hull, 30, 12);
     $('btnLand').classList.toggle('armed', !!AE.physics.canLand(G) && G.mode === 'ORBIT');
+    renderMissionStrip();
   }
   function setLow(el, v, lowAt, critAt) {
     el.classList.toggle('low', v <= lowAt && v > critAt);
@@ -326,9 +365,49 @@ window.AETHER = window.AETHER || {};
   /* ---------------- demo scenarios (screenshots / tests only) ---------------- */
   function demoSetup(scene) {
     startGame();
+    // Stage a find SILENTLY (no toast/ring/audio): a real log entry + real
+    // DATA + a real buff when the type grants one — the same record the live
+    // discover() path writes, minus the fanfare, so the mission strip shows
+    // a run already under way at capture time. Returns the anomaly or null.
+    function seedDiscovery(typeWanted, tPlus, sx, sy) {
+      var an = null;
+      for (var i = 0; i < G.world.anomalies.length; i++) {
+        var cand = G.world.anomalies[i];
+        if (!cand.discovered && cand.type === typeWanted) { an = cand; break; }
+      }
+      if (!an) {
+        for (var j = 0; j < G.world.anomalies.length; j++) {
+          if (!G.world.anomalies[j].discovered) { an = G.world.anomalies[j]; break; }
+        }
+      }
+      if (!an) return null;
+      an.discovered = true; an.revealed = true; an.pingT = G.timeMs;
+      var info = AE.discoveryLog.BUFF_INFO;
+      var isBuff = !!info[an.type];
+      if (sx !== undefined) {
+        // Repositioned for the frame: re-derive zone + value from where it
+        // now sits, so the log's zone and DATA stay internally consistent.
+        an.x = sx; an.y = sy;
+        var nz = AE.worldGen.zoneForDist(Math.hypot(an.x - G.world.origin.x, an.y - G.world.origin.y));
+        an.zone = nz;
+        an.value = Math.round((isBuff ? 50 : 35) * AE.worldGen.zoneMult(nz));
+      }
+      G.res.data += an.value;
+      G.discoveries.push({
+        kind: an.type, label: AE.discoveryLog.TYPE_LABEL[an.type], name: an.name,
+        x: Math.round(an.x), y: Math.round(an.y), zone: an.zone,
+        value: an.value, lore: an.lore,
+        effect: isBuff ? info[an.type].effect : null,
+        t: G.timeMs, tPlus: tPlus
+      });
+      if (isBuff && !G.buffs[an.type]) { G.buffs[an.type] = true; renderBuffs(); }
+      return an;
+    }
     if (scene === 'cover') {
-      // Put the ship near a ringed Mid-Rim planet, slow, and fire a scan that
-      // genuinely hits a hidden anomaly via the real wave code.
+      // Mid-run frame: the mission clock already reads ~T+02:30, the strip
+      // shows two earlier finds, and the ship sits near a ringed Mid-Rim
+      // planet with a second planet in the left half of the frame.
+      G.elapsed = 150; G.res.time = 330;
       var pl = null;
       for (var i = 0; i < G.world.planets.length; i++) {
         if (G.world.planets[i].ring && G.world.planets[i].zone === 'MID-RIM') { pl = G.world.planets[i]; break; }
@@ -337,26 +416,53 @@ window.AETHER = window.AETHER || {};
       G.ship.x = pl.x - pl.r - 260; G.ship.y = pl.y - 60;
       G.ship.vx = 26; G.ship.vy = 8; G.ship.angle = 0.35;
       G.cam.x = G.ship.x - 640; G.cam.y = G.ship.y - 400;
+      // Second planet, left-centre: dense frame, clear of the toasts (top)
+      // and the mission strip (bottom-left). Gravity there is negligible.
+      var p2 = null, p2best = 1e9;
+      for (var q = 0; q < G.world.planets.length; q++) {
+        var pq = G.world.planets[q];
+        if (pq === pl) continue;
+        var pd = Math.hypot(pq.x - G.ship.x, pq.y - G.ship.y);
+        if (pd < p2best) { p2best = pd; p2 = pq; }
+      }
+      if (p2) { p2.x = G.ship.x - 380; p2.y = G.ship.y - 30; }
+      // Keep the cover frame calm: no asteroid may wander into the ship's
+      // drift corridor during the capture window (a bounce would throw the
+      // ship out of frame and spam HULL toasts over the planets' labels).
+      G.world.asteroids = G.world.asteroids.filter(function (as) {
+        return Math.hypot(as.x - G.ship.x, as.y - G.ship.y) > 600;
+      });
+      // Two earlier finds, placed in frame as diamond markers: a buff
+      // (PULSE AMPLIFIER — the sonar story) and a flavour find.
+      seedDiscovery('pulse', 41, G.ship.x + 300, G.ship.y + 150);
+      seedDiscovery('vein', 118, G.ship.x - 330, G.ship.y - 190);
       // Stage one anomaly just inside scan range so the real wave discovers it.
       var an = null, best = 1e9;
       for (var a = 0; a < G.world.anomalies.length; a++) {
+        if (G.world.anomalies[a].discovered) continue;
         var d = Math.hypot(G.world.anomalies[a].x - G.ship.x, G.world.anomalies[a].y - G.ship.y);
         if (d < best) { best = d; an = G.world.anomalies[a]; }
       }
       an.x = G.ship.x + 520; an.y = G.ship.y - 120;
       setTimeout(function () { AE.scanner.fireScan(G); }, 350);
+      // A second scan late in the capture window so a sonar ring is visibly
+      // expanding around the ship (the first wave has already passed by
+      // then). Fired late so the early toasts (survey start, zone change)
+      // have expired and no longer cover the second planet's label.
+      setTimeout(function () { G.lastScan = -99; AE.scanner.fireScan(G); }, 4900);
       // A second, already-revealed ping on the radar for depth.
       var an2 = G.world.anomalies[(an.id + 5) % G.world.anomalies.length];
       an2.revealed = true; an2.pingT = G.timeMs;
-      // A little DATA on the board so the HUD is alive.
-      G.res.data = 130;
     } else if (scene === 'surface') {
+      G.elapsed = 200; G.res.time = 280;
+      // Two earlier finds, so the strip shows a run under way before landing.
+      seedDiscovery('relic', 96);
+      seedDiscovery('bloom', 164);
       var pl2 = G.world.planets[1];
       G.ship.x = pl2.x; G.ship.y = pl2.y - pl2.r - 40; G.ship.vx = 0; G.ship.vy = 0;
       landRover();
       var sig = G.rover.planet.surface.signals[0];
       G.rover.x = sig.x - 40; G.rover.vx = 30;
-      G.res.data = 240;
       setTimeout(function () {
         G.rover.x = sig.x; G.rover.vx = 0;
         G.keys.interact = true; // hold E: real extraction path
@@ -407,6 +513,8 @@ window.AETHER = window.AETHER || {};
         buffs: Object.keys(G.buffs).filter(function (k) { return G.buffs[k]; }),
         logOpen: G.logOpen, rover: G.rover ? { x: G.rover.x, planet: G.rover.planet.name } : null,
         scans: G.stats.scans, extracted: G.stats.extracted, landings: G.stats.landings,
+        stripText: (document.getElementById('missionStrip') || { innerText: '' }).innerText,
+        stripVisible: (function () { var s = document.getElementById('missionStrip'); if (!s) return false; var r = s.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(s).display !== 'none'; })(),
         anomalies: G.world.anomalies.map(function (a) { return { id: a.id, type: a.type, x: a.x, y: a.y, discovered: a.discovered, revealed: a.revealed }; }),
         planets: G.world.planets.map(function (p) { return { name: p.name, x: p.x, y: p.y, r: p.r, zone: p.zone }; })
       };

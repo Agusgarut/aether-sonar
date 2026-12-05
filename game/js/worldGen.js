@@ -85,11 +85,14 @@ window.AETHER = window.AETHER || {};
     }
 
     // Hidden anomalies: 16 — 8 grant the 4 buffs (2 each), 8 are lore/flavour finds.
+    // Names are unique: the survey log lists finds by name, and two different
+    // finds sharing a name reads as a copy-paste bug.
     var buffTypes = ['lens', 'lens', 'pulse', 'pulse', 'cryo', 'cryo', 'drill', 'drill'];
     var flavorTypes = ['relic', 'relic', 'vein', 'vein', 'bloom', 'bloom', 'signal', 'signal'];
     var types = buffTypes.concat(flavorTypes);
     // Shuffle.
     for (var i = types.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var t = types[i]; types[i] = types[j]; types[j] = t; }
+    var usedNames = {};
     for (var a = 0; a < 16; a++) {
       var aang = rnd() * Math.PI * 2;
       var adist = 500 + rnd() * 2500;
@@ -99,9 +102,15 @@ window.AETHER = window.AETHER || {};
       ay = Math.max(200, Math.min(SIZE - 200, ay));
       var type = types[a];
       var azone = zoneForDist(adist);
+      var anName = ANOMALY_FIRST[Math.floor(rnd() * ANOMALY_FIRST.length)] + ' ' + ANOMALY_SECOND[Math.floor(rnd() * ANOMALY_SECOND.length)];
+      var guard = 0;
+      while (usedNames[anName] && guard++ < 20) {
+        anName = ANOMALY_FIRST[Math.floor(rnd() * ANOMALY_FIRST.length)] + ' ' + ANOMALY_SECOND[Math.floor(rnd() * ANOMALY_SECOND.length)];
+      }
+      usedNames[anName] = true;
       world.anomalies.push({
         id: a, type: type, x: ax, y: ay, zone: azone,
-        name: ANOMALY_FIRST[Math.floor(rnd() * ANOMALY_FIRST.length)] + ' ' + ANOMALY_SECOND[Math.floor(rnd() * ANOMALY_SECOND.length)],
+        name: anName,
         lore: LORE[type],
         value: Math.round((type === 'lens' || type === 'pulse' || type === 'cryo' || type === 'drill' ? 50 : 35) * zoneMult(azone)),
         discovered: false, revealed: false, pingT: 0

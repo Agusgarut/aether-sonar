@@ -22,7 +22,7 @@ window.AETHER = window.AETHER || {};
       x: Math.round(an.x), y: Math.round(an.y), zone: an.zone,
       value: an.value, lore: an.lore,
       effect: isBuff ? BUFF_INFO[an.type].effect : null,
-      t: G.timeMs
+      t: G.timeMs, tPlus: Math.round(G.elapsed)
     };
     G.discoveries.push(entry);
     if (isBuff && !G.buffs[an.type]) {
@@ -45,7 +45,7 @@ window.AETHER = window.AETHER || {};
       kind: 'sample', label: 'SURFACE SAMPLE', name: planet.name + ' SAMPLE-' + (sig.id + 1),
       x: Math.round(G.ship.x), y: Math.round(G.ship.y), zone: planet.zone,
       value: val, lore: 'Core sample from the ' + planet.name + ' regolith, pulled from ' + Math.round(sig.x) + ' m along the traverse. The lab will want this one.',
-      effect: null, t: G.timeMs
+      effect: null, t: G.timeMs, tPlus: Math.round(G.elapsed)
     };
     G.discoveries.push(entry);
     window.AETHER.main.renderLog();

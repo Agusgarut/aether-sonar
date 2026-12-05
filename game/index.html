@@ -18,7 +18,7 @@
     <div class="hud-stats">
       <div class="stat" id="statFuel"><span class="stat-label">FUEL</span><span class="stat-value" id="fuelVal">100</span><span class="stat-bar"><i id="fuelBar"></i></span></div>
       <div class="stat" id="statTime"><span class="stat-label">TIME</span><span class="stat-value" id="timeVal">8:00</span><span class="stat-bar"><i id="timeBar"></i></span></div>
-      <div class="stat"><span class="stat-label">DATA</span><span class="stat-value" id="dataVal">0</span><span class="stat-bar"><i id="dataBar"></i></span></div>
+      <div class="stat"><span class="stat-label">DATA</span><span class="stat-value" id="dataVal">0</span><span class="stat-goal">/ 600</span><span class="stat-bar"><i id="dataBar"></i></span></div>
       <div class="stat" id="statHull"><span class="stat-label">HULL</span><span class="stat-value" id="hullVal">100</span><span class="stat-bar"><i id="hullBar"></i></span></div>
     </div>
     <div class="hud-buffs" id="buffChips" title="Active discovery buffs"></div>
@@ -32,6 +32,13 @@
 
   <main id="stage">
     <canvas id="game" width="1280" height="800"></canvas>
+    <aside id="missionStrip" aria-label="Mission progress and survey log">
+      <div class="ms-head"><span>MISSION 07 — CHART 600 DATA</span><span id="msSites">0 SITES</span></div>
+      <div class="ms-progress"><span class="ms-bar"><i id="msBar"></i></span><span id="msData">0 / 600 DATA</span></div>
+      <div class="ms-zones" id="msZones">CORE ✓ &nbsp;·&nbsp; MID-RIM ○ &nbsp;·&nbsp; DEEP VOID ○</div>
+      <ol id="msLog"></ol>
+      <div class="ms-foot">L — full Discovery Log &nbsp;·&nbsp; 4 buffs change how you fly</div>
+    </aside>
     <div id="toastStack" aria-live="polite"></div>
     <div id="hintBar">WASD / ARROWS thrust &amp; steer &nbsp;·&nbsp; SPACE scan &nbsp;·&nbsp; E land / extract &nbsp;·&nbsp; Q return to orbit &nbsp;·&nbsp; L log &nbsp;·&nbsp; M mute</div>
 

@@ -23,8 +23,8 @@ body {
 
 /* ---------- HUD ---------- */
 #hud {
-  display: flex; align-items: center; gap: 10px;
-  height: 62px; padding: 0 10px;
+  display: flex; align-items: center; gap: 8px;
+  height: 62px; padding: 0 8px;
   background: linear-gradient(180deg, #0b1224, #080e1c);
   border-bottom: 1px solid var(--line);
   flex: 0 0 auto; z-index: 5;
@@ -38,11 +38,12 @@ body {
 }
 .hud-zone.deep { color: var(--red); border-color: #5a1a20; background: #1c0a0e; }
 .hud-zone.mid { color: var(--emerald); border-color: #0f3d2e; background: #071410; }
-.hud-stats { display: flex; gap: 10px; flex: 1 1 auto; justify-content: center; min-width: 0; }
-.stat { display: flex; align-items: center; gap: 5px; }
+.hud-stats { display: flex; gap: 8px; flex: 1 1 auto; justify-content: center; min-width: 0; }
+.stat { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; white-space: nowrap; }
 .stat-label { font-size: 10px; letter-spacing: 1px; color: var(--dim); }
 .stat-value { font-size: 17px; font-weight: 700; color: #fff; min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
-.stat-bar { display: block; width: 40px; height: 7px; background: #12203a; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.stat-goal { font-size: 10px; color: var(--dim); letter-spacing: 1px; white-space: nowrap; flex: 0 0 auto; }
+.stat-bar { display: block; width: 34px; height: 7px; background: #12203a; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; flex: 0 0 auto; }
 .stat-bar i { display: block; height: 100%; width: 100%; background: var(--cyan); transition: width .15s linear; }
 #statFuel .stat-bar i { background: var(--cyan); }
 #statTime .stat-bar i { background: #6ea8ff; }
@@ -52,7 +53,7 @@ body {
 .stat.crit .stat-value { color: var(--red); animation: blink .5s steps(2) infinite; }
 .stat.crit .stat-bar i { background: var(--red); }
 @keyframes blink { 50% { opacity: .35; } }
-.hud-buffs { display: flex; gap: 6px; flex: 0 0 auto; max-width: 240px; overflow: hidden; }
+.hud-buffs { display: flex; gap: 6px; flex: 0 0 auto; max-width: 220px; overflow: hidden; }
 .buff-chip {
   font-size: 9px; letter-spacing: 1px; color: var(--emerald);
   border: 1px solid #0f3d2e; background: #071410; padding: 3px 5px; border-radius: 3px; white-space: nowrap;
@@ -61,7 +62,7 @@ body {
 .hud-btn, .mini-btn {
   font: inherit; font-size: 10px; letter-spacing: 1px; color: var(--cyan);
   background: #0c1a2e; border: 1px solid #1d3a55; border-radius: 3px;
-  padding: 6px 8px; cursor: pointer; white-space: nowrap;
+  padding: 6px 6px; cursor: pointer; white-space: nowrap; flex: 0 0 auto;
 }
 .hud-btn:hover, .mini-btn:hover { background: #12294a; border-color: var(--cyan); }
 .hud-btn:active { transform: translateY(1px); }
@@ -96,6 +97,32 @@ body {
 .toast.amber { background: rgba(23,17,6,.92); border-color: var(--amber); color: var(--amber); box-shadow: 0 0 18px rgba(224,120,64,.25); }
 .toast.cyan { background: rgba(4,18,26,.92); border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 18px rgba(45,225,194,.25); }
 @keyframes toastIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Mission strip: persistent goal + survey log (always visible in play) ---------- */
+#missionStrip {
+  position: absolute; left: 14px; bottom: 44px; width: 424px; z-index: 4;
+  background: rgba(8,13,26,.93); border: 1px solid #1d3a55; border-radius: 4px;
+  padding: 10px 12px 8px; box-shadow: 0 0 24px rgba(0,0,0,.55);
+}
+.ms-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  color: var(--emerald); font-weight: 700; letter-spacing: 2px; font-size: 12px;
+}
+.ms-head #msSites { color: var(--amber); letter-spacing: 1px; }
+.ms-progress { display: flex; align-items: center; gap: 8px; margin: 7px 0 5px; }
+.ms-bar { display: block; flex: 1 1 auto; height: 8px; background: #12203a; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.ms-bar i { display: block; height: 100%; width: 0%; background: var(--emerald); transition: width .2s linear; }
+#msData { font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-zones { font-size: 11px; letter-spacing: 1px; color: var(--dim); margin-bottom: 6px; }
+.ms-zones b { color: var(--emerald); font-weight: 700; }
+.ms-zones .ms-now { color: var(--amber); }
+#msLog { list-style: none; border-top: 1px solid var(--line); }
+#msLog li { padding: 5px 0 4px; border-bottom: 1px solid #101d33; font-size: 12px; line-height: 1.4; }
+#msLog li .ms-t { color: var(--dim); font-size: 11px; }
+#msLog li .ms-n { color: var(--emerald); font-weight: 700; }
+#msLog li .ms-v { color: var(--amber); font-weight: 700; }
+#msLog li.ms-empty { color: var(--dim); }
+.ms-foot { padding-top: 6px; font-size: 10px; color: var(--dim); letter-spacing: .5px; }
 
 /* ---------- Discovery Log panel ---------- */
 #logPanel {
@@ -170,7 +197,7 @@ body {
   .hud-btn kbd { display: none; }
 }
 @media (max-width: 1180px) {
-  .stat-bar { width: 40px; }
+  .stat-bar { width: 30px; }
 }
 @media (max-width: 900px) {
   .hud-stats { gap: 9px; }
@@ -179,4 +206,5 @@ body {
   .overlay h1 { font-size: 40px; letter-spacing: 4px; }
   .controls-grid { grid-template-columns: 1fr; }
   #logPanel { width: 300px; }
+  #missionStrip { display: none; }
 }
